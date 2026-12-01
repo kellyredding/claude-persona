@@ -212,4 +212,39 @@ describe ClaudePersona::Migrator do
       result.should be_false
     end
   end
+
+  describe ".upgrade" do
+    it "trims blank lines that earlier rewrites left before a prompt's closing quotes, and adds none" do
+      with_temp_config_dir do |dir|
+        path = dir / "personas" / "blank-lines.toml"
+        File.write(path, <<-TOML)
+          model = "sonnet"
+          version = "1.2.3"
+
+          [prompt]
+          system = '''
+          You are helpful.
+
+
+
+          '''
+          initial_message = '''
+          Hello.
+
+          '''
+          TOML
+
+        config = ClaudePersona::PersonaConfig.from_toml(File.read(path))
+        ClaudePersona::Migrator.upgrade("blank-lines", config, path).should eq(ClaudePersona::Migrator::Result::Upgraded)
+
+        upgraded = File.read(path)
+        upgraded.should contain("system = '''\nYou are helpful.\n'''\n")
+        upgraded.should contain("initial_message = '''\nHello.\n'''\n")
+        File.exists?("#{path}.bak").should be_false
+
+        rewritten = ClaudePersona::TomlWriter.to_toml(ClaudePersona::PersonaConfig.from_toml(upgraded))
+        rewritten.should eq(upgraded)
+      end
+    end
+  end
 end

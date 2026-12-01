@@ -138,6 +138,45 @@ describe ClaudePersona::TomlWriter do
       result.should contain("Line two.")
     end
 
+    describe "multi-line prompts across rewrites" do
+      # TOML keeps the line break before a closing ''' as part of the value, so
+      # where the closing quotes sit sets how many line breaks the value ends in.
+      [{"no trailing line break", "Line one.\nLine two.'''"},
+       {"one trailing line break", "Line one.\nLine two.\n'''"},
+       {"several trailing line breaks", "Line one.\nLine two.\n\n\n\n'''"}].each do |label, body|
+        it "writes the same bytes after a parse for a prompt with #{label}" do
+          toml_in = "model = \"sonnet\"\n\n[prompt]\nsystem = '''\n#{body}\ninitial_message = '''\n#{body}\n"
+
+          first = ClaudePersona::TomlWriter.to_toml(ClaudePersona::PersonaConfig.from_toml(toml_in))
+          second = ClaudePersona::TomlWriter.to_toml(ClaudePersona::PersonaConfig.from_toml(first))
+
+          second.should eq(first)
+          first.should contain("system = '''\nLine one.\nLine two.\n'''\n")
+          first.should contain("initial_message = '''\nLine one.\nLine two.\n'''\n")
+        end
+      end
+
+      it "trims blank lines already before the closing quotes, then stays stable" do
+        toml_in = "model = \"sonnet\"\n\n[prompt]\nsystem = '''\nLine one.\n\n\n\n'''\n" \
+                  "initial_message = '''\nHello.\n\n'''\n"
+
+        once = ClaudePersona::TomlWriter.to_toml(ClaudePersona::PersonaConfig.from_toml(toml_in))
+        twice = ClaudePersona::TomlWriter.to_toml(ClaudePersona::PersonaConfig.from_toml(once))
+
+        once.should contain("system = '''\nLine one.\n'''\n")
+        once.should contain("initial_message = '''\nHello.\n'''\n")
+        twice.should eq(once)
+      end
+
+      it "keeps a prompt ending in a quote mark readable" do
+        toml_in = "model = \"sonnet\"\n\n[prompt]\nsystem = '''\nSay 'hi'\n'''\n"
+
+        result = ClaudePersona::TomlWriter.to_toml(ClaudePersona::PersonaConfig.from_toml(toml_in))
+
+        ClaudePersona::PersonaConfig.from_toml(result).prompt.not_nil!.system.should eq("Say 'hi'\n")
+      end
+    end
+
     it "round-trips a config without data loss" do
       toml_in = <<-TOML
       version = "0.1.1"

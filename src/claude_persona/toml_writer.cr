@@ -68,20 +68,14 @@ module ClaudePersona
           lines << "[prompt]"
           unless prompt.system.empty?
             if prompt.system.includes?("\n")
-              # Use literal strings (''') to avoid toml.cr bug with embedded quotes in basic strings
-              lines << "system = '''"
-              lines << prompt.system
-              lines << "'''"
+              lines.concat(multiline("system", prompt.system))
             else
               lines << "system = #{quote(prompt.system)}"
             end
           end
           unless prompt.initial_message.empty?
             if prompt.initial_message.includes?("\n")
-              # Use literal strings (''') to avoid toml.cr bug with embedded quotes in basic strings
-              lines << "initial_message = '''"
-              lines << prompt.initial_message
-              lines << "'''"
+              lines.concat(multiline("initial_message", prompt.initial_message))
             else
               lines << "initial_message = #{quote(prompt.initial_message)}"
             end
@@ -95,6 +89,13 @@ module ClaudePersona
     # Write config to file path
     def self.write(path : Path, config : PersonaConfig, version_override : String? = nil)
       File.write(path, to_toml(config, version_override))
+    end
+
+    # Literal, since toml.cr misreads quotes in a basic string. The line break
+    # before the closing ''' is part of the value, so trailing breaks are dropped
+    # or each rewrite adds one; a prompt ending in ' needs the ''' on its own line.
+    private def self.multiline(key : String, value : String) : Array(String)
+      ["#{key} = '''", value.rstrip("\r\n"), "'''"]
     end
 
     private def self.quote(s : String) : String
