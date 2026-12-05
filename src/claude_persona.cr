@@ -17,5 +17,8 @@ end
 # for its types; integration examples invoke the built binary as a subprocess
 # instead, where exit codes and stream handling are actually observable.
 unless ENV.has_key?("CLAUDE_PERSONA_SKIP_CLI")
+  # Crystal makes an inherited stdin pipe non-blocking, and the flag is shared:
+  # a shell `while read` loop calling this would then fail its next read.
+  IO::FileDescriptor.set_blocking(STDIN.fd, true)
   ClaudePersona::CLI.run(ARGV)
 end

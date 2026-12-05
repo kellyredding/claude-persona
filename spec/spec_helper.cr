@@ -101,6 +101,33 @@ def run_binary(
   }
 end
 
+# Runs the binary once per line of a slow `while read` loop that hands it the
+# loop's stdin, as a host's script does, returning what the loop printed.
+def run_in_read_loop(args : Array(String)) : NamedTuple(output: String, error: String)
+  unless File.exists?(BINARY_PATH)
+    raise "Binary not found at #{BINARY_PATH}. Run 'make dev' first."
+  end
+
+  script = <<-SH
+    { echo one; sleep 0.3; echo two; sleep 0.3; echo three; } |
+      while IFS= read -r line; do echo "got $line"; "$BIN" "$@" > /dev/null; done
+    SH
+  output = IO::Memory.new
+  error = IO::Memory.new
+  Process.run(
+    "/bin/bash",
+    args: ["-c", script, "bash"] + args,
+    output: output,
+    error: error,
+    env: {
+      "BIN"                       => BINARY_PATH.to_s,
+      "CLAUDE_PERSONA_CONFIG_DIR" => SPEC_CONFIG_DIR.to_s,
+      "CLAUDE_PERSONA_SKIP_CLI"   => nil,
+    } of String => String?,
+  )
+  {output: output.to_s, error: error.to_s}
+end
+
 # Run the binary against a throwaway config directory, for examples that need
 # to observe what a command wrote rather than what the shared fixtures hold.
 def with_temp_config_dir(&)
