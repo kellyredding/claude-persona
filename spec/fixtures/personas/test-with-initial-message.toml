@@ -1,6 +1,6 @@
 description = "Test persona with initial message"
 model = "sonnet"
-version = "1.6.2"
+version = "1.6.3"
 
 [permissions]
 mode = "default"
