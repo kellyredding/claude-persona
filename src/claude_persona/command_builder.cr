@@ -193,7 +193,8 @@ module ClaudePersona
           elsif values.size == 1
             # Single value - may need truncation or quoting
             value = values.first
-            display_value = if value.size > 60
+            # Settings stay whole: the env and hooks they carry are what a dry run is read for
+            display_value = if value.size > 60 && arg != "--settings"
                               "\"#{value[0, 57]}...\""
                             else
                               value.includes?(" ") || value.includes?("(") ? "\"#{value}\"" : value

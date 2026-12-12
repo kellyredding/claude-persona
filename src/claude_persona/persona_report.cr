@@ -22,6 +22,7 @@ module ClaudePersona
             end
           end
           json.field "permission_mode", config.permissions.try(&.mode)
+          json.field "env", config.env
           json.field "system_prompt", present(config.prompt.try(&.system))
           # Null exactly when a fresh launch submits no opening message, the
           # same test CommandBuilder applies.

@@ -11,9 +11,10 @@ module ClaudePersona
     getter mcp : McpConfig?
     getter tools : ToolsConfig?
     getter permissions : PermissionsConfig?
+    getter env : Hash(String, String) # empty when the persona sets none
     getter prompt : PromptConfig?
 
-    def initialize(table : TOML::Table)
+    def initialize(table : TOML::Table, name : String? = nil)
       @version = table["version"]?.try(&.as_s)
       @description = table["description"]?.try(&.as_s) || ""
       @model = table["model"]?.try(&.as_s) || "sonnet"
@@ -35,6 +36,11 @@ module ClaudePersona
         @permissions = PermissionsConfig.new(perms_table)
       end
 
+      @env = {} of String => String
+      table["env"]?.try(&.as_h).try &.each do |key, value|
+        @env[key] = value.as_s? || raise InvalidEnvValue.new(name, key, value.to_s)
+      end
+
       if prompt_table = table["prompt"]?.try(&.as_h)
         @prompt = PromptConfig.new(prompt_table)
       end
@@ -45,12 +51,12 @@ module ClaudePersona
       unless File.exists?(path)
         raise PersonaNotFound.new(name, path)
       end
-      from_toml(File.read(path))
+      from_toml(File.read(path), name)
     end
 
-    def self.from_toml(content : String) : PersonaConfig
+    def self.from_toml(content : String, name : String? = nil) : PersonaConfig
       table = TOML.parse(content)
-      new(table)
+      new(table, name)
     end
   end
 

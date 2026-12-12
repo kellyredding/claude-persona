@@ -28,4 +28,11 @@ module ClaudePersona
       super("--settings must be a JSON object: #{reason}")
     end
   end
+
+  class InvalidEnvValue < Error
+    def initialize(persona : String?, key : String, value : String)
+      owner = persona ? "Persona '#{persona}'" : "A persona"
+      super("#{owner} sets env #{key} to #{value}, but env values must be quoted strings")
+    end
+  end
 end

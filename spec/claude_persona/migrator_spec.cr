@@ -246,5 +246,25 @@ describe ClaudePersona::Migrator do
         rewritten.should eq(upgraded)
       end
     end
+
+    it "keeps a persona's env table" do
+      with_temp_config_dir do |dir|
+        path = dir / "personas" / "with-env.toml"
+        File.write(path, <<-TOML)
+          model = "sonnet"
+          version = "1.2.3"
+
+          [env]
+          CLAUDE_CODE_SUBAGENT_MODEL = "sonnet"
+          TOML
+
+        config = ClaudePersona::PersonaConfig.from_toml(File.read(path))
+        ClaudePersona::Migrator.upgrade("with-env", config, path).should eq(ClaudePersona::Migrator::Result::Upgraded)
+
+        upgraded = ClaudePersona::PersonaConfig.from_toml(File.read(path))
+        upgraded.version.should eq(ClaudePersona::VERSION)
+        upgraded.env.should eq({"CLAUDE_CODE_SUBAGENT_MODEL" => "sonnet"})
+      end
+    end
   end
 end

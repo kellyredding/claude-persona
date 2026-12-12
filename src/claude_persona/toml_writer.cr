@@ -61,6 +61,15 @@ module ClaudePersona
         lines << "mode = #{quote(perms.mode)}"
       end
 
+      # Env section
+      unless config.env.empty?
+        lines << ""
+        lines << "[env]"
+        config.env.keys.sort.each do |key|
+          lines << "#{key_name(key)} = #{quote(config.env[key])}"
+        end
+      end
+
       # Prompt section
       if prompt = config.prompt
         if !prompt.system.empty? || !prompt.initial_message.empty?
@@ -96,6 +105,10 @@ module ClaudePersona
     # or each rewrite adds one; a prompt ending in ' needs the ''' on its own line.
     private def self.multiline(key : String, value : String) : Array(String)
       ["#{key} = '''", value.rstrip("\r\n"), "'''"]
+    end
+
+    private def self.key_name(key : String) : String
+      key.matches?(/\A[A-Za-z_][A-Za-z0-9_-]*\z/) ? key : quote(key)
     end
 
     private def self.quote(s : String) : String

@@ -5,16 +5,34 @@ module ClaudePersona
     # Passed inline to `claude --settings` rather than as a file: claude-persona
     # replaces itself with claude, so nothing is left to delete a file after.
     #
-    # A host's settings are merged underneath, so its hooks and env survive
-    # while the session id is always the one this launch uses.
-    def self.json(session_id : String, host : String? = nil) : String
+    # Lowest to highest: the persona's env, a host's settings deep-merged over
+    # it, then the session id, which nothing can override.
+    def self.json(
+      session_id : String,
+      host : String? = nil,
+      env : Hash(String, String) = {} of String => String,
+    ) : String
       own = {"env" => JSON::Any.new({"CLAUDE_CLI_SESSION_ID" => JSON::Any.new(session_id)})}
-      deep_merge(parse(host), own).to_json
+      deep_merge(merged(host, env), own).to_json
     end
 
-    # A host's settings alone, for a launch that carries no session id.
-    def self.host_json(host : String?) : String?
-      host.try { |source| parse(source).to_json }
+    # The same for a launch that carries no session id, or nil when neither the
+    # persona nor a host has settings to pass.
+    def self.without_session_json(
+      host : String?,
+      env : Hash(String, String) = {} of String => String,
+    ) : String?
+      return nil if host.nil? && env.empty?
+
+      merged(host, env).to_json
+    end
+
+    private def self.merged(host : String?, env : Hash(String, String)) : Hash(String, JSON::Any)
+      persona = {} of String => JSON::Any
+      unless env.empty?
+        persona["env"] = JSON::Any.new(env.transform_values { |value| JSON::Any.new(value) })
+      end
+      deep_merge(persona, parse(host))
     end
 
     private def self.parse(source : String?) : Hash(String, JSON::Any)

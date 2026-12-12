@@ -28,7 +28,7 @@ module ClaudePersona
         session_id: @session_id,
         resuming: !@resume_session_id.nil?,
         vibe: @vibe,
-        settings: SessionSettings.json(@session_id, @overrides.settings),
+        settings: SessionSettings.json(@session_id, @overrides.settings, @config.env),
         overrides: @overrides,
       ).build
 

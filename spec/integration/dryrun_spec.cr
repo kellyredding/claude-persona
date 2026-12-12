@@ -108,6 +108,15 @@ describe "dryrun integration" do
       output.should contain(%({"env":{"CLAUDE_CLI_SESSION_ID":))
     end
 
+    it "shows the persona's env whole in the inline --settings" do
+      output = run_dryrun("test-env", ["--session-id", "aaaaaaaa-bbbb-4ccc-9ddd-eeeeeeeeeeee"])
+
+      output.should contain(
+        %(--settings {"env":{"CLAUDE_CLI_SESSION_ID":"aaaaaaaa-bbbb-4ccc-9ddd-eeeeeeeeeeee",) +
+        %("CLAUDE_CODE_SUBAGENT_MODEL":"sonnet","PERSONA_ONLY":"kept"}})
+      )
+    end
+
     it "omits --settings in print mode" do
       output = run_dryrun("test-basic", ["-p", "Hello"])
 

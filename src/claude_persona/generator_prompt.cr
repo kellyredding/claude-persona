@@ -40,6 +40,11 @@ module ClaudePersona
     # Note: For skipping all permissions, use --vibe flag at launch time
     mode = "default"
 
+    [env]
+    # Optional: environment variables for Claude Code, string values only.
+    # They are passed on claude's command line, which `ps` shows: never a secret.
+    # CLAUDE_CODE_SUBAGENT_MODEL = "sonnet"
+
     [prompt]
     # The system prompt that defines this persona's behavior (uses literal strings)
     system = '''
@@ -68,6 +73,7 @@ module ClaudePersona
     4. **MCP Servers**: Does it need external integrations? (They must already be imported via `claude-persona mcp import`)
     5. **Tool Permissions**: Any tools to restrict? Any dangerous operations to prevent?
     6. **Permission Mode**: How much autonomy should it have?
+       Only add an `[env]` table if the user asks for specific Claude Code environment variables, and never put a secret in one.
     7. **System Prompt**: What's its expertise? Communication style? Coding conventions? Startup routines?
     8. **Initial Message** (Optional): Should it start with an initial message? If specified, Claude will immediately take action when the persona launches without waiting for manual input.
 

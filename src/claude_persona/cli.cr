@@ -212,11 +212,11 @@ module ClaudePersona
         if dryrun
           session_id = resume_id || cli_session_id || UUID.random.to_s
           # Only interactive launches carry the session id, as Session#run
-          # builds it; print mode carries a host's settings alone
+          # builds it; print mode carries the persona's and a host's settings
           settings = if print_prompt
-                       SessionSettings.host_json(overrides.settings)
+                       SessionSettings.without_session_json(overrides.settings, config.env)
                      else
-                       SessionSettings.json(session_id, overrides.settings)
+                       SessionSettings.json(session_id, overrides.settings, config.env)
                      end
           builder = CommandBuilder.new(
             config,
@@ -246,7 +246,7 @@ module ClaudePersona
             vibe: vibe,
             print_prompt: print_prompt,
             output_format: output_format,
-            settings: SessionSettings.host_json(overrides.settings),
+            settings: SessionSettings.without_session_json(overrides.settings, config.env),
             overrides: overrides,
           )
           ClaudeExec.exec(builder.build)

@@ -214,6 +214,9 @@ allowed = ["Read", "Write", "Edit", "Bash", "WebSearch", "WebFetch"]
 [permissions]
 mode = "default"  # default, acceptEdits, bypassPermissions, plan
 
+[env]  # optional: environment variables for Claude Code
+CLAUDE_CODE_SUBAGENT_MODEL = "sonnet"
+
 [prompt]
 system = """
 You are a Ruby on Rails expert...
@@ -242,6 +245,15 @@ and shown in the launch display. When left out, no `--effort` flag is passed and
 Claude Code uses its own default. The value is handed to Claude as written and
 is not checked, and Claude Code does not reject an unknown level either, so a
 misspelled one fails silently.
+
+**`[env]` is optional.** Each key is an environment variable for Claude Code,
+and each value must be a quoted string; any other value stops the launch with
+an error naming the persona and the key. The variables are passed in the `env`
+object of the settings claude-persona hands Claude inline (`--settings`), so a
+launch's `--settings` env overrides a persona key of the same name, and
+`CLAUDE_CLI_SESSION_ID` is always the launch's own. **The values end up on
+`claude`'s command line, which `ps` shows, so never put a secret in
+them.** Migration writes the keys in alphabetical order.
 
 ### MCP Format (JSON)
 
@@ -330,8 +342,9 @@ claude-persona rails-dev \
 - `--disallowed-tools TOOLS` adds to the persona's `[tools] disallowed` list.
   Repeat it or separate tools with commas.
 - `--settings JSON` must be a JSON object. It is merged into the settings
-  claude-persona passes inline, so its hooks and env apply, while the session
-  ID env var stays the one this launch uses. In print mode it is passed alone.
+  claude-persona passes inline, so its hooks and env apply, and its env wins
+  over the persona's `[env]`, while the session ID env var stays the one this
+  launch uses. In print mode there is no session ID to add.
 
 The settings are visible in `ps`, like the rest of the command line, so never
 put a secret in them.

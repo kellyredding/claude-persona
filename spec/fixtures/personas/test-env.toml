@@ -1,0 +1,11 @@
+description = "Test persona with env"
+model = "sonnet"
+version = "1.6.3"
+
+[permissions]
+mode = "default"
+
+[env]
+CLAUDE_CLI_SESSION_ID = "persona-value"
+CLAUDE_CODE_SUBAGENT_MODEL = "sonnet"
+PERSONA_ONLY = "kept"

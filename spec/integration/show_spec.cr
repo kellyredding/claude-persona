@@ -28,6 +28,25 @@ describe "show integration" do
       report["mcp_configs"].as_a.should be_empty
       report["tools"]["allowed"].as_a.should be_empty
       report["tools"]["disallowed"].as_a.should be_empty
+      report["env"].as_h.should be_empty
+    end
+
+    it "reports a persona's env as an object" do
+      report = JSON.parse(run_binary(["show", "test-env", "--json"])[:output])
+
+      report["env"]["CLAUDE_CODE_SUBAGENT_MODEL"].should eq("sonnet")
+      report["env"]["PERSONA_ONLY"].should eq("kept")
+    end
+
+    it "errors naming the persona and key for a non-string env value" do
+      with_temp_config_dir do |dir|
+        File.write(dir / "personas" / "bad-env.toml", %(model = "sonnet"\n\n[env]\nMAX_THINKING_TOKENS = 1024\n))
+
+        result = run_with_temp_config(dir, ["show", "bad-env", "--json"])
+
+        result[:status].should eq(1)
+        result[:error].should contain("Persona 'bad-env' sets env MAX_THINKING_TOKENS to 1024")
+      end
     end
 
     it "still prints the raw TOML without --json" do

@@ -11,6 +11,10 @@ describe ClaudePersona::Error do
     ClaudePersona::McpConfigNotFound
       .new("missing", Path["/tmp/missing.json"])
       .should be_a(ClaudePersona::Error)
+
+    ClaudePersona::InvalidEnvValue
+      .new("worker", "KEY", "1")
+      .should be_a(ClaudePersona::Error)
   end
 
   it "builds its own message from the values it was given" do

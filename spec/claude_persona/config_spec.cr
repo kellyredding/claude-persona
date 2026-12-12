@@ -16,6 +16,7 @@ describe ClaudePersona::PersonaConfig do
       config.mcp.should be_nil
       config.tools.should be_nil
       config.permissions.should be_nil
+      config.env.should be_empty
       config.prompt.should be_nil
     end
 
@@ -132,6 +133,48 @@ describe ClaudePersona::PersonaConfig do
 
       config = ClaudePersona::PersonaConfig.from_toml(toml)
       config.prompt.not_nil!.initial_message.should eq("")
+    end
+
+    it "parses the env table" do
+      toml = <<-TOML
+      model = "sonnet"
+
+      [env]
+      CLAUDE_CODE_SUBAGENT_MODEL = "sonnet"
+      EMPTY = ""
+      TOML
+
+      config = ClaudePersona::PersonaConfig.from_toml(toml)
+      config.env.should eq({"CLAUDE_CODE_SUBAGENT_MODEL" => "sonnet", "EMPTY" => ""})
+    end
+
+    it "rejects a non-string env value, naming the persona and the key" do
+      toml = <<-TOML
+      model = "sonnet"
+
+      [env]
+      MAX_THINKING_TOKENS = 1024
+      TOML
+
+      expect_raises(
+        ClaudePersona::InvalidEnvValue,
+        "Persona 'worker' sets env MAX_THINKING_TOKENS to 1024, but env values must be quoted strings",
+      ) do
+        ClaudePersona::PersonaConfig.from_toml(toml, "worker")
+      end
+    end
+
+    it "rejects a nested table under env" do
+      toml = <<-TOML
+      model = "sonnet"
+
+      [env.NESTED]
+      key = "value"
+      TOML
+
+      expect_raises(ClaudePersona::InvalidEnvValue, "sets env NESTED") do
+        ClaudePersona::PersonaConfig.from_toml(toml, "worker")
+      end
     end
   end
 end

@@ -93,6 +93,9 @@ describe ClaudePersona::TomlWriter do
       [prompt]
       system = "You are helpful."
       initial_message = "Hello"
+
+      [env]
+      FOO = "bar"
       TOML
 
       config = ClaudePersona::PersonaConfig.from_toml(toml_in)
@@ -107,6 +110,7 @@ describe ClaudePersona::TomlWriter do
       mcp_pos = result.index("[mcp]").not_nil!
       tools_pos = result.index("[tools]").not_nil!
       perms_pos = result.index("[permissions]").not_nil!
+      env_pos = result.index("[env]").not_nil!
       prompt_pos = result.index("[prompt]").not_nil!
 
       desc_pos.should be < model_pos
@@ -115,7 +119,52 @@ describe ClaudePersona::TomlWriter do
       dirs_pos.should be < mcp_pos
       mcp_pos.should be < tools_pos
       tools_pos.should be < perms_pos
-      perms_pos.should be < prompt_pos
+      perms_pos.should be < env_pos
+      env_pos.should be < prompt_pos
+    end
+
+    describe "env" do
+      it "writes the keys in alphabetical order and reads them back" do
+        toml_in = <<-TOML
+        model = "sonnet"
+
+        [env]
+        ZED = "last"
+        CLAUDE_CODE_SUBAGENT_MODEL = "sonnet"
+        QUOTED = "say \\"hi\\""
+        TOML
+
+        result = ClaudePersona::TomlWriter.to_toml(ClaudePersona::PersonaConfig.from_toml(toml_in))
+
+        result.should contain(
+          "[env]\nCLAUDE_CODE_SUBAGENT_MODEL = \"sonnet\"\nQUOTED = \"say \\\"hi\\\"\"\nZED = \"last\"\n"
+        )
+        ClaudePersona::PersonaConfig.from_toml(result).env.should eq({
+          "CLAUDE_CODE_SUBAGENT_MODEL" => "sonnet",
+          "QUOTED"                     => %(say "hi"),
+          "ZED"                        => "last",
+        })
+      end
+
+      it "quotes a key that is not a bare TOML key" do
+        toml_in = <<-TOML
+        model = "sonnet"
+
+        [env]
+        "odd.key" = "value"
+        TOML
+
+        result = ClaudePersona::TomlWriter.to_toml(ClaudePersona::PersonaConfig.from_toml(toml_in))
+
+        result.should contain(%("odd.key" = "value"))
+        ClaudePersona::PersonaConfig.from_toml(result).env.should eq({"odd.key" => "value"})
+      end
+
+      it "omits the table when the persona sets no env" do
+        result = ClaudePersona::TomlWriter.to_toml(ClaudePersona::PersonaConfig.from_toml(%(model = "sonnet")))
+
+        result.should_not contain("[env]")
+      end
     end
 
     it "handles multiline system prompts with literal strings" do

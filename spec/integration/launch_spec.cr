@@ -99,6 +99,29 @@ describe "launch" do
       settings["hooks"]["PermissionRequest"][0]["hooks"][0]["command"].as_s.should eq("allow")
       settings["env"]["CLAUDE_CLI_SESSION_ID"].as_s.should_not be_empty
     end
+
+    it "passes the persona's env to claude in inline settings" do
+      run = run_with_fake_claude(["test-env"])
+
+      env = JSON.parse(run.settings)["env"]
+      env["CLAUDE_CODE_SUBAGENT_MODEL"].as_s.should eq("sonnet")
+      env["PERSONA_ONLY"].as_s.should eq("kept")
+    end
+
+    it "keeps the session id over a persona env that sets one" do
+      session_id = "aaaaaaaa-bbbb-4ccc-9ddd-eeeeeeeeeeee"
+      run = run_with_fake_claude(["test-env", "--session-id", session_id])
+
+      JSON.parse(run.settings)["env"]["CLAUDE_CLI_SESSION_ID"].as_s.should eq(session_id)
+    end
+
+    it "lets a host's --settings env override a persona env key" do
+      run = run_with_fake_claude(["test-env", "--settings", %({"env":{"CLAUDE_CODE_SUBAGENT_MODEL":"haiku"}})])
+
+      env = JSON.parse(run.settings)["env"]
+      env["CLAUDE_CODE_SUBAGENT_MODEL"].as_s.should eq("haiku")
+      env["PERSONA_ONLY"].as_s.should eq("kept")
+    end
   end
 
   describe "print mode" do
@@ -109,6 +132,12 @@ describe "launch" do
       run.status.should eq(3)
       run.args.should contain("--print")
       run.args.should_not contain("--settings")
+    end
+
+    it "passes the persona's env in inline settings" do
+      run = run_with_fake_claude(["test-env", "-p", "Hello"])
+
+      JSON.parse(run.settings)["env"]["CLAUDE_CODE_SUBAGENT_MODEL"].as_s.should eq("sonnet")
     end
   end
 
