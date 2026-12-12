@@ -37,8 +37,11 @@ module ClaudePersona
       end
 
       @env = {} of String => String
-      table["env"]?.try(&.as_h).try &.each do |key, value|
-        @env[key] = value.as_s? || raise InvalidEnvValue.new(name, key, value.to_s)
+      table["env"]?.try do |env|
+        env_table = env.as_h? || raise InvalidEnvTable.new(name, env.inspect)
+        env_table.each do |key, value|
+          @env[key] = value.as_s? || raise InvalidEnvValue.new(name, key, value.to_s)
+        end
       end
 
       if prompt_table = table["prompt"]?.try(&.as_h)

@@ -160,6 +160,35 @@ describe ClaudePersona::TomlWriter do
         ClaudePersona::PersonaConfig.from_toml(result).env.should eq({"odd.key" => "value"})
       end
 
+      it "writes a value and description holding a newline, tab, quote and backslash as TOML that parses back" do
+        value = %(line one\nline two\t"quoted" back\\slash)
+        config = ClaudePersona::PersonaConfig.new({
+          "description" => TOML::Any.new(value),
+          "model"       => TOML::Any.new("sonnet"),
+          "env"         => TOML::Any.new({"MULTI" => TOML::Any.new(value)}),
+        })
+
+        result = ClaudePersona::TomlWriter.to_toml(config)
+
+        result.should contain(%(MULTI = "line one\\nline two\\t\\"quoted\\" back\\\\slash"\n))
+        parsed = ClaudePersona::PersonaConfig.from_toml(result)
+        parsed.description.should eq(value)
+        parsed.env.should eq({"MULTI" => value})
+      end
+
+      it "escapes every other control character, in a key as well as a value" do
+        value = "cr\r bs\b ff\f soh\u0001ab del\u007F"
+        config = ClaudePersona::PersonaConfig.new({
+          "model" => TOML::Any.new("sonnet"),
+          "env"   => TOML::Any.new({"odd\nkey" => TOML::Any.new(value)}),
+        })
+
+        result = ClaudePersona::TomlWriter.to_toml(config)
+
+        result.should contain(%("odd\\nkey" = "cr\\r bs\\b ff\\f soh\\u0001\\u0061\\u0062 del\\u007F"\n))
+        ClaudePersona::PersonaConfig.from_toml(result).env.should eq({"odd\nkey" => value})
+      end
+
       it "omits the table when the persona sets no env" do
         result = ClaudePersona::TomlWriter.to_toml(ClaudePersona::PersonaConfig.from_toml(%(model = "sonnet")))
 

@@ -176,5 +176,33 @@ describe ClaudePersona::PersonaConfig do
         ClaudePersona::PersonaConfig.from_toml(toml, "worker")
       end
     end
+
+    it "rejects an env that is a string rather than a table" do
+      toml = <<-TOML
+      model = "sonnet"
+      env = "sonnet"
+      TOML
+
+      expect_raises(
+        ClaudePersona::InvalidEnvTable,
+        %(Persona 'worker' sets env to "sonnet", but env must be a table),
+      ) do
+        ClaudePersona::PersonaConfig.from_toml(toml, "worker")
+      end
+    end
+
+    it "rejects an env that is an array rather than a table" do
+      toml = <<-TOML
+      model = "sonnet"
+      env = ["a"]
+      TOML
+
+      expect_raises(
+        ClaudePersona::InvalidEnvTable,
+        %(Persona 'worker' sets env to ["a"], but env must be a table),
+      ) do
+        ClaudePersona::PersonaConfig.from_toml(toml, "worker")
+      end
+    end
   end
 end

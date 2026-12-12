@@ -49,6 +49,17 @@ describe "show integration" do
       end
     end
 
+    it "errors in one line, naming the persona, for an env that is not a table" do
+      with_temp_config_dir do |dir|
+        File.write(dir / "personas" / "bad-env.toml", %(model = "sonnet"\nenv = "sonnet"\n))
+
+        result = run_with_temp_config(dir, ["show", "bad-env", "--json"])
+
+        result[:status].should eq(1)
+        result[:error].should eq(%(Error: Persona 'bad-env' sets env to "sonnet", but env must be a table\n))
+      end
+    end
+
     it "still prints the raw TOML without --json" do
       output = run_binary(["show", "test-basic"])[:output]
 

@@ -111,9 +111,35 @@ module ClaudePersona
       key.matches?(/\A[A-Za-z_][A-Za-z0-9_-]*\z/) ? key : quote(key)
     end
 
+    # A TOML basic string, which may hold no raw control character. MEASURED
+    # (toml.cr 0.8.1): a hex digit right after \uXXXX is read as part of the
+    # escape, so one there is escaped too.
     private def self.quote(s : String) : String
-      # Simple quoting - escape backslashes and quotes
-      "\"#{s.gsub("\\", "\\\\").gsub("\"", "\\\"")}\""
+      String.build do |io|
+        io << '"'
+        after_unicode = false
+        s.each_char do |char|
+          unicode = false
+          case char
+          when '\\' then io << "\\\\"
+          when '"'  then io << "\\\""
+          when '\n' then io << "\\n"
+          when '\t' then io << "\\t"
+          when '\r' then io << "\\r"
+          when '\b' then io << "\\b"
+          when '\f' then io << "\\f"
+          else
+            if char.control? || (after_unicode && char.hex?)
+              io << "\\u" << char.ord.to_s(16, upcase: true).rjust(4, '0')
+              unicode = true
+            else
+              io << char
+            end
+          end
+          after_unicode = unicode
+        end
+        io << '"'
+      end
     end
   end
 end
