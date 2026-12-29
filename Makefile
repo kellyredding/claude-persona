@@ -8,6 +8,10 @@ BUILDDIR ?= build
 # building Mac's own version, and older Macs refuse to start the binary.
 export MACOSX_DEPLOYMENT_TARGET = 15.0
 
+# A cache per checkout. In the shared one, two spec runs at once would use one
+# temporary program, and could run each other's specs.
+export CRYSTAL_CACHE_DIR ?= $(CURDIR)/build/crystal-cache
+
 # Development
 test:
 	crystal spec
