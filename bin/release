@@ -28,6 +28,8 @@ esac
 die() { echo "Error: $*" >&2; exit 1; }
 
 cd "$(dirname "$0")/.."
+# shellcheck source=SCRIPTDIR/../scripts/release-archive.sh
+. scripts/release-archive.sh
 
 # --- Preflight: everything that can refuse, before the slow part -------------
 
@@ -65,6 +67,7 @@ if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
   [ "$(git rev-parse "$tag^{commit}")" = "$head" ] \
     || die "$tag already exists on another commit. Bump the version on development."
 fi
+try_archive_check
 
 # One universal binary for every Mac. Releases up to 1.6.0 named the
 # architecture (darwin-arm64, darwin-amd64); scripts/update.sh still finds those.
@@ -82,20 +85,28 @@ make check >/dev/null 2>&1 || die "make check failed; run it to see why."
 echo "==> Building the universal release binary"
 make build >/dev/null 2>&1 || die "make build failed; run it to see why."
 
-# Before anything is tagged: a binary missing an architecture or built for a
-# newer macOS would fail only on the Mac it was meant for.
-echo "==> Verifying the release binary"
-bin/verify-binary "$BUILD_DIR/$BINARY"
-have=$("$BUILD_DIR/$BINARY" version)
-[ "$have" = "$version" ] || die "the binary reports $have, not $version."
-
-echo "==> Packaging"
+# Only the copy that ships is cleaned: `make build` is also what `make install`
+# installs here.
+echo "==> Taking this Mac's folders out of the release binary"
 mkdir -p "$RELEASE_DIR"
 rm -f "$RELEASE_DIR/$artifact" "$RELEASE_DIR/$artifact.tar.gz" "$RELEASE_DIR/$artifact.tar.gz.sha256"
 cp "$BUILD_DIR/$BINARY" "$RELEASE_DIR/$artifact"
-(cd "$RELEASE_DIR" && tar -czf "$artifact.tar.gz" "$artifact" \
-  && shasum -a 256 "$artifact.tar.gz" > "$artifact.tar.gz.sha256" \
+clean_program "$RELEASE_DIR/$artifact"
+
+# Before anything is tagged: a binary missing an architecture or built for a
+# newer macOS would fail only on the Mac it was meant for.
+echo "==> Verifying the release binary"
+bin/verify-binary "$RELEASE_DIR/$artifact"
+have=$("$RELEASE_DIR/$artifact" version)
+[ "$have" = "$version" ] || die "the binary reports $have, not $version."
+
+echo "==> Packaging"
+pack_archive "$RELEASE_DIR/$artifact.tar.gz" "$RELEASE_DIR/$artifact"
+(cd "$RELEASE_DIR" && shasum -a 256 "$artifact.tar.gz" > "$artifact.tar.gz.sha256" \
   && rm "$artifact")
+
+echo "==> Checking the archive for private details"
+check_archive "$RELEASE_DIR/$artifact.tar.gz"
 
 description="$RELEASE_DIR/$artifact.notes.md"
 {

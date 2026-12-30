@@ -1,0 +1,18 @@
+#!/bin/bash
+
+# Refuses a finished download that says who built it: a word on the private
+# list, a home folder, or an owner other than root. RELEASING.md, "The Check for
+# Private Details", says where the list is and how a word is written in it.
+# Usage: bin/check-archive ARCHIVE.tar.gz
+#
+# Exit 0 for clean, 1 for a find, 2 for a check that couldn't be made.
+
+[ $# = 1 ] || { echo "usage: bin/check-archive ARCHIVE.tar.gz" >&2; exit 2; }
+set -- --archive "$1"
+
+# KIND|VARIABLE|FILE|patterns|any-case. For an archive only FILE counts.
+# shellcheck disable=SC2034,SC2088 # the core reads it, and expands the ~ itself
+RK_PRIVATE_LISTS=("private word|CLAUDE_PERSONA_DENYLIST|~/.config/claude-persona/denylist.txt|patterns|any-case")
+
+# shellcheck source=SCRIPTDIR/../scripts/disclosure-core.sh
+. "$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)/scripts/disclosure-core.sh"

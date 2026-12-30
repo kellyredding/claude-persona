@@ -8,6 +8,7 @@ Thank you for your interest in contributing!
 
 - [Crystal](https://crystal-lang.org/install/) >= 1.0.0
 - [GitHub CLI](https://cli.github.com/) (only needed for releases)
+- [ripgrep](https://github.com/BurntSushi/ripgrep) (only needed for releases; the release specs are pending without it)
 
 ### Getting Started
 
@@ -143,8 +144,14 @@ claude-persona/
 │   ├── claude_persona/            # Unit specs
 │   └── integration/               # Integration specs
 ├── bin/
+│   ├── check-archive              # Refuses a download with a private detail
 │   ├── release                    # Release script
 │   └── release-add                # Add platform to release
+├── scripts/
+│   ├── update.sh                  # What `claude-persona update` runs, from main
+│   ├── release-archive.sh         # Cleans, packs and checks a download
+│   ├── disclosure-core.sh         # Its search, copied from ReleaseKit
+│   └── build-paths.sh             # The cleaning, copied from ReleaseKit
 ├── completions/
 │   └── claude-persona.bash        # Bash completion script
 ├── examples/                      # Example persona configs

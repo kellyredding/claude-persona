@@ -28,6 +28,9 @@ if [ "$(uname -s)" = "Darwin" ]; then
   exit 1
 fi
 
+# shellcheck source=SCRIPTDIR/../scripts/release-archive.sh
+. scripts/release-archive.sh
+
 VERSION=$(cat "$VERSION_FILE" | tr -d '[:space:]')
 TAG="v$VERSION"
 
@@ -58,6 +61,7 @@ if ! gh release view "$TAG" >/dev/null 2>&1; then
   echo "Error: Release $TAG doesn't exist. Run bin/release first."
   exit 1
 fi
+try_archive_check
 
 # Build release binary
 echo "==> Building release binary"
@@ -71,11 +75,15 @@ mkdir -p "$RELEASE_DIR"
 # Copy and compress
 echo "==> Creating release artifact"
 cp "$BUILD_DIR/$BINARY" "$RELEASE_DIR/$ARTIFACT"
+clean_program "$RELEASE_DIR/$ARTIFACT"
+pack_archive "$RELEASE_DIR/$ARTIFACT.tar.gz" "$RELEASE_DIR/$ARTIFACT"
 cd "$RELEASE_DIR"
-tar -czf "$ARTIFACT.tar.gz" "$ARTIFACT"
 shasum -a 256 "$ARTIFACT.tar.gz" > "$ARTIFACT.tar.gz.sha256"
 rm "$ARTIFACT"
 cd ..
+
+echo "==> Checking the archive for private details"
+check_archive "$RELEASE_DIR/$ARTIFACT.tar.gz"
 
 # Upload to existing release
 echo "==> Uploading to $TAG"

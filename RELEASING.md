@@ -9,13 +9,15 @@ This document describes how to create releases and distribute binaries.
 - Crystal installed (`crystal --version`)
 - GitHub CLI installed and authenticated (`gh auth status`)
 - Push access to the repository
+- ripgrep (`rg --version`) and the private list, for "The Check for Private
+  Details" below
 
 ## First-Time Setup
 
 Make the release scripts executable:
 
 ```bash
-chmod +x bin/bump bin/release bin/release-add bin/verify-binary
+chmod +x bin/bump bin/check-archive bin/release bin/release-add bin/verify-binary
 ```
 
 ## Branches
@@ -65,13 +67,16 @@ git checkout development
 
 It refuses, before building anything, unless it is on `main` at `origin/main`
 with a clean tree, `shard.yml` and the fixtures match `VERSION.txt`, the notes
-exist, and the tag is new or already on this commit. Then it:
+exist, the tag is new or already on this commit, and the check for private
+details can run here. Then it:
 - Runs `make check`, and refuses if that changed the tree (it formats)
 - Builds one universal binary (`make build`): Apple Silicon and Intel, for
   macOS 15 and later
+- Takes this Mac's folders out of the copy that ships, and signs it ad hoc
 - Verifies it (`bin/verify-binary`): both architectures present, each built
   for macOS 15.0, linking only system libraries, and reporting the version
-- Creates the tarball with its SHA256 checksum
+- Creates the tarball, owned by `root`, with its SHA256 checksum
+- Checks the tarball for private details, and refuses if it holds one
 - Tags the commit and pushes the tag; it commits nothing
 - Creates the GitHub release with the universal macOS binary and the notes
 
@@ -97,6 +102,33 @@ git pull origin main
 bin/release-add
 # Uploads claude-persona-X.Y.Z-linux-arm64.tar.gz
 ```
+
+It cleans and checks its download as `bin/release` does, so that machine needs
+ripgrep and the private list too.
+
+## The Check for Private Details
+
+A home folder holds its account's name, so a download must not say where it was
+built. `bin/check-archive ARCHIVE.tar.gz` reads a finished archive and refuses a
+word on the private list, a home folder, or an owner other than `root`. It says
+where each one is and what kind it is, never the text. Nothing is published when
+it finds one, when the list is missing or can't be read, or when the check can't
+run.
+
+The list is `~/.config/claude-persona/denylist.txt`, outside this repository. It
+can be a link to a list other projects share. It holds one ripgrep pattern a
+line, any case; `#` starts a comment, and `allowed: TEXT` lets those very words
+through. A word of three or four letters turns up in a compiled program by
+chance, so ask for text before it:
+
+```text
+(?:^[\t\P{Cc}]{0,3}|[\t\P{Cc}]{4})\bWORD\b
+```
+
+When it finds a listed word, take the word out of the program, or give it an
+`allowed:` line in the list if it belongs there. Never add it to a file here.
+The check's search and the cleaning (`scripts/disclosure-core.sh`,
+`scripts/build-paths.sh`) are copies of ReleaseKit's: each names its commit.
 
 ## The Universal Build
 
@@ -183,6 +215,18 @@ on an Apple Silicon Mac.
 `bin/verify-binary` refused the build. Build with `make build`, which builds
 both architectures and sets the deployment target, rather than a plain
 `crystal build`.
+
+### "the check for private details can't be made here"
+
+The lines above it say why: most often there's no list at
+`~/.config/claude-persona/denylist.txt`, or ripgrep isn't installed
+(`brew install ripgrep`).
+
+### "the check of the archive for private details didn't pass"
+
+The refused archive is still in `releases/`; nothing was uploaded. The lines
+above give the kind of each find and its place, and for a listed word its line
+in the list.
 
 ### "Release doesn't exist" (when running release-add)
 
