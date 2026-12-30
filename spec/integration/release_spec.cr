@@ -250,6 +250,9 @@ describe "a release's download" do
         sandbox.compile
         sandbox.holds?(sandbox.program, "#{sandbox.home}/src/program.c").should be_true
         sandbox.holds?(sandbox.program, "#{sandbox.home}/program.o").should be_true
+        # The linker's own entries, which name every source and object file.
+        entries = ["-ap", "-arch", "all"]
+        sandbox.must("nm", entries + [sandbox.program.to_s]).should match(/ O?SO /)
 
         result = sandbox.release
 
@@ -257,6 +260,7 @@ describe "a release's download" do
         result[:status].should eq(0)
         shipped = sandbox.unpack
         sandbox.holds?(shipped, ReleaseSandbox::ACCOUNT).should be_false
+        sandbox.must("nm", entries + [shipped.to_s]).should_not match(/ O?SO /)
         folder = "/" + "_" * (sandbox.home.to_s.bytesize - 1)
         sandbox.must(shipped.to_s, [] of String).should eq("#{folder}/src/program.c\n")
         sandbox.must("codesign", ["--verify", "--strict", shipped.to_s])
