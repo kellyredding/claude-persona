@@ -99,7 +99,7 @@ Available personas:
     Model: opus
     MCPs: context7, linear-server
     Permission mode: default
-    Path: /Users/kelly/.claude-persona/personas/researcher.toml
+    Path: /Users/example/.claude-persona/personas/researcher.toml
 
 ```
 
@@ -138,9 +138,9 @@ The `mcp list` command shows imported configs with their paths:
 
 ```
 MCP configs:
-  context7 (http): /Users/kelly/.claude-persona/mcp/context7.json
-  google-calendar (stdio): /Users/kelly/.claude-persona/mcp/google-calendar.json
-  linear-server (sse): /Users/kelly/.claude-persona/mcp/linear-server.json
+  context7 (http): /Users/example/.claude-persona/mcp/context7.json
+  google-calendar (stdio): /Users/example/.claude-persona/mcp/google-calendar.json
+  linear-server (sse): /Users/example/.claude-persona/mcp/linear-server.json
 ```
 
 ### Generate Command
@@ -278,8 +278,8 @@ When launching a persona, claude-persona shows the configuration being used:
 🚀 Launching persona: rails-dev
    Model: sonnet
    Directories:
-     - /Users/kelly/projects/kajabi
-     - /Users/kelly/projects/kajabi/implementation-plans
+     - /Users/example/projects/myapp
+     - /Users/example/projects/guidelines
    MCPs: context7, linear
    Allowed tools: Read, Write, Edit, Bash, Glob, Grep
    Permission mode: default
@@ -292,7 +292,7 @@ When resuming a session with vibe mode and auto-start:
 🔄 Resuming persona: assistant (session a1b2c3d4...)
    Model: opus
    Directories:
-     - /Users/kelly/projects
+     - /Users/example/projects
    MCPs: google-calendar
    😎 Vibe mode
    💬 Auto-start enabled
@@ -429,9 +429,9 @@ Output:
 claude \
   --model sonnet \
   --system-prompt "You are a Ruby on Rails expert..." \
-  --add-dir /Users/kelly/projects/kajabi \
+  --add-dir /Users/example/projects/myapp \
   --strict-mcp-config \
-  --mcp-config /Users/kelly/.claude-persona/mcp/context7.json \
+  --mcp-config /Users/example/.claude-persona/mcp/context7.json \
   --permission-mode default
 ```
 
@@ -442,7 +442,7 @@ When a persona has an `initial_message`, the dryrun shows the `--` separator:
 claude \
   --model opus \
   --system-prompt "You are a personal assistant..." \
-  --add-dir /Users/kelly/projects \
+  --add-dir /Users/example/projects \
   -- "Check my calendar and summarize today's schedule."
 ```
 
