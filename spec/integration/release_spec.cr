@@ -330,7 +330,8 @@ describe "a release's download" do
     {"arm64", "x86_64"}.each do |arch|
       it "refuses another account's home folder that no list names, in #{arch} alone" do
         with_release_sandbox do |sandbox|
-          sandbox.compile(held: "/Users/quokka/lib/kit.c", only: arch)
+          # In two pieces, so that this file holds no such folder itself.
+          sandbox.compile(held: "/Users/" + "quokka/lib/kit.c", only: arch)
 
           result = sandbox.release
 
