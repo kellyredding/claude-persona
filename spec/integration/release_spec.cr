@@ -23,7 +23,15 @@ class ReleaseSandbox
       [ "$1" != build ] || { mkdir -p build && cp "$SPEC_PROGRAM" build/claude-persona; }
       [ -z "${SPEC_LOSES:-}" ] || rm -f "${SPEC_LOSES:?}"
       SH
-    "fakes/gh"      => "",
+    "fakes/gh" => <<-SH,
+      [ "$1 $2" != "release view" ] || [ -z "${SPEC_UNRELEASED:-}" ] || exit 1
+      for file; do case "$file" in *.tar.gz*) cp "$file" "$SPEC_UPLOADED/" ;; esac; done
+      SH
+    # The check unpacks what it reads with this, so it knows which file that was.
+    "fakes/gzip" => <<-SH,
+      for file; do [ ! -f "$file" ] || /usr/bin/shasum -a 256 <"$file" >>"$SPEC_CHECKED"; done
+      exec /usr/bin/gzip "$@"
+      SH
     "linux/uname"   => %q|case "$1" in -m) echo x86_64 ;; *) echo Linux ;; esac|,
     "linux/shards"  => "",
     "linux/crystal" => %(mkdir -p build && cp "$SPEC_PROGRAM" build/claude-persona),
@@ -69,16 +77,53 @@ class ReleaseSandbox
 
   # A universal program compiled in the account's home, so that the compiler
   # and the linker each write that folder into it. HELD is a C string's text.
-  def compile(held : String = "")
+  # ONLY is the one architecture to hold it, where not both do.
+  def compile(held : String = "", only : String? = nil)
     File.write(home / "src" / "program.c", PROGRAM)
     flags = ["-arch", "arm64", "-arch", "x86_64", "-mmacosx-version-min=15.0"]
     object = (home / "program.o").to_s
-    must("cc", ["-g", "-c", %(-DHELD="#{held}"), "-o", object, (home / "src" / "program.c").to_s] + flags)
+    texts = {"arm64", "x86_64"}.flat_map do |arch|
+      ["-Xarch_#{arch}", %(-DHELD="#{held if only.nil? || only == arch}")]
+    end
+    must("cc", ["-g", "-c", "-o", object, (home / "src" / "program.c").to_s] + texts + flags)
     must("cc", ["-o", program.to_s, object] + flags)
   end
 
   def release(extra = {} of String => String?)
     run("/bin/bash", ["bin/release", "--dry-run"], extra)
+  end
+
+  # A whole release, tag and upload too, of a version GitHub doesn't have. It
+  # starts only once git and gh are known to be the sandbox's own.
+  def publish
+    here = File.realpath(root)
+    {
+      ["-c", "command -v gh"]                             => (root / "fakes" / "gh").to_s,
+      ["-c", "cd \"$(git rev-parse --git-dir)\"; pwd -P"] => "#{here}/repo/.git",
+      ["-c", "git remote get-url --push --all origin"]    => origin.to_s,
+    }.each do |args, wanted|
+      found = must("/bin/bash", args).strip
+      raise "a release here could leave the sandbox: #{args.last}" unless found == wanted
+    end
+    run("/bin/bash", ["bin/release"], {"SPEC_UNRELEASED" => "1"} of String => String?)
+  end
+
+  # The tags in the checkout, then in its origin.
+  def tags : Array(String)
+    [repo, origin].map { |place| must("git", ["-C", place.to_s, "tag", "-l"]).strip }
+  end
+
+  def uploaded : Path
+    root / "uploaded"
+  end
+
+  # The checksum of each archive the check read, in turn.
+  def checked : Array(String)
+    File.read_lines(root / "checked").map(&.split.first)
+  end
+
+  def origin : Path
+    root / "origin.git"
   end
 
   def release_add
@@ -102,17 +147,7 @@ class ReleaseSandbox
   end
 
   def run(command : String, args : Array(String), extra = {} of String => String?) : NamedTuple(output: String, status: Int32)
-    output = IO::Memory.new
-    status = Process.run(
-      command,
-      args: args,
-      env: env.merge(extra),
-      chdir: repo.to_s,
-      input: Process::Redirect::Close,
-      output: output,
-      error: output,
-    )
-    {output: output.to_s, status: ClaudePersona::CLI.exit_code_for(status)}
+    run_script(command, args, chdir: repo, env: env.merge(extra))
   end
 
   def must(command : String, args : Array(String)) : String
@@ -127,20 +162,34 @@ class ReleaseSandbox
 
   private def env : Hash(String, String?)
     {
-      "HOME"                => home.to_s,
-      "RK_REAL_HOME"        => home.to_s,
-      "PATH"                => path,
-      "SPEC_CALLS"          => (root / "calls").to_s,
-      "SPEC_PROGRAM"        => program.to_s,
-      "GIT_CONFIG_GLOBAL"   => "/dev/null",
-      "GIT_CONFIG_NOSYSTEM" => "1",
-      "GIT_AUTHOR_NAME"     => "Example",
-      "GIT_AUTHOR_EMAIL"    => "example@example.com",
-      "GIT_COMMITTER_NAME"  => "Example",
-      "GIT_COMMITTER_EMAIL" => "example@example.com",
-      "GIT_DIR"             => nil,
-      "GIT_WORK_TREE"       => nil,
-      "GIT_INDEX_FILE"      => nil,
+      "HOME"          => home.to_s,
+      "RK_REAL_HOME"  => home.to_s,
+      "PATH"          => path,
+      "SPEC_CALLS"    => (root / "calls").to_s,
+      "SPEC_CHECKED"  => (root / "checked").to_s,
+      "SPEC_PROGRAM"  => program.to_s,
+      "SPEC_UPLOADED" => uploaded.to_s,
+      # Past the stand-in, gh would have no account and no host to ask.
+      "GH_CONFIG_DIR" => (root / "gh").to_s,
+      "GH_HOST"       => "github.invalid",
+      "GH_TOKEN"      => nil,
+      "GITHUB_TOKEN"  => nil,
+      # And git can reach folders alone, none above the sandbox.
+      "GIT_ALLOW_PROTOCOL"      => "file",
+      "GIT_CEILING_DIRECTORIES" => root.to_s,
+      "GIT_CONFIG_GLOBAL"       => "/dev/null",
+      "GIT_CONFIG_NOSYSTEM"     => "1",
+      "GIT_AUTHOR_NAME"         => "Example",
+      "GIT_AUTHOR_EMAIL"        => "example@example.com",
+      "GIT_COMMITTER_NAME"      => "Example",
+      "GIT_COMMITTER_EMAIL"     => "example@example.com",
+      "GIT_DIR"                 => nil,
+      "GIT_WORK_TREE"           => nil,
+      "GIT_INDEX_FILE"          => nil,
+      "GIT_COMMON_DIR"          => nil,
+      "GIT_OBJECT_DIRECTORY"    => nil,
+      "GIT_CONFIG_COUNT"        => nil,
+      "GIT_CONFIG_PARAMETERS"   => nil,
     } of String => String?
   end
 
@@ -162,6 +211,7 @@ class ReleaseSandbox
   private def make_checkout
     Dir.mkdir_p(repo / "spec" / "fixtures" / "personas")
     Dir.mkdir_p(repo / "release-notes")
+    Dir.mkdir_p(uploaded)
     {"bin", "scripts"}.each do |folder|
       FileUtils.cp_r((PROJECT / folder).to_s, (repo / folder).to_s)
       Dir.each_child(repo / folder) { |name| File.chmod(repo / folder / name, 0o755) }
@@ -172,12 +222,11 @@ class ReleaseSandbox
     File.write(repo / "spec" / "fixtures" / "personas" / "one.toml", %(version = "9.9.9"\n))
     File.write(repo / "release-notes" / "v9.9.9.md", "- A made-up change\n")
 
-    origin = (root / "origin.git").to_s
-    must("git", ["init", "-q", "--bare", origin])
+    must("git", ["init", "-q", "--bare", origin.to_s])
     must("git", ["init", "-q", "-b", "main"])
     must("git", ["add", "-A"])
     must("git", ["commit", "-qm", "start"])
-    must("git", ["remote", "add", "origin", origin])
+    must("git", ["remote", "add", "origin", origin.to_s])
     must("git", ["push", "-q", "origin", "main"])
   end
 end
@@ -248,16 +297,48 @@ describe "a release's download" do
       end
     end
 
-    it "refuses another account's home folder that no list names" do
+    it "tags and uploads nothing when it refuses the archive" do
       with_release_sandbox do |sandbox|
-        sandbox.compile(held: "/Users/quokka/lib/kit.c")
+        sandbox.compile(held: "built by axolotl")
 
-        result = sandbox.release
+        result = sandbox.publish
 
         result[:status].should eq(1)
-        result[:output].should contain("home folder")
-        result[:output].should contain("so this run published nothing")
-        result[:output].should_not contain("quokka")
+        result[:output].should contain("private word (line 3 of the list)")
+        sandbox.tags.should eq(["", ""])
+        sandbox.calls.should_not match(/^gh /m)
+      end
+    end
+
+    it "uploads the very archive it checked, once it is clean" do
+      with_release_sandbox do |sandbox|
+        sandbox.compile
+
+        result = sandbox.publish
+
+        result[:output].should contain("==> Released v9.9.9")
+        result[:status].should eq(0)
+        sandbox.tags.should eq(["v9.9.9", "v9.9.9"])
+        archive = ReleaseSandbox::ARCHIVE
+        Dir.children(sandbox.uploaded).sort.should eq([archive, "#{archive}.sha256"])
+        sent = sandbox.must("shasum", ["-a", "256", (sandbox.uploaded / archive).to_s]).split.first
+        sandbox.checked.last.should eq(sent)
+        File.read(sandbox.uploaded / "#{archive}.sha256").should eq("#{sent}  #{archive}\n")
+      end
+    end
+
+    {"arm64", "x86_64"}.each do |arch|
+      it "refuses another account's home folder that no list names, in #{arch} alone" do
+        with_release_sandbox do |sandbox|
+          sandbox.compile(held: "/Users/quokka/lib/kit.c", only: arch)
+
+          result = sandbox.release
+
+          result[:status].should eq(1)
+          result[:output].should contain("home folder")
+          result[:output].should contain("so this run published nothing")
+          result[:output].should_not contain("quokka")
+        end
       end
     end
 
@@ -270,6 +351,7 @@ describe "a release's download" do
         result[:status].should eq(1)
         result[:output].should contain("there's no list of private words at ~/.config/claude-persona/denylist.txt")
         result[:output].should contain("so nothing was built")
+        result[:output].should contain("The list is read from ~/.config/claude-persona/denylist.txt alone")
         sandbox.calls.should_not contain("make")
       end
     end
@@ -351,22 +433,26 @@ describe "a release's download" do
   end
 
   describe "bin/check-archive" do
-    it "refuses an archive that names an account as its owner" do
+    it "refuses an owner or a group that is nobody's here, by its name or its number alone" do
       with_release_sandbox do |sandbox|
-        sandbox.compile
-        sandbox.release[:status].should eq(0)
-        shipped = sandbox.unpack
-        named = sandbox.root / "named.tar.gz"
-        sandbox.must("/usr/bin/tar", [
-          "--uid", "501", "--gid", "20", "--uname", "quokka", "--gname", "staff",
-          "-czf", named.to_s, "-C", shipped.parent.to_s, shipped.basename,
-        ])
+        root = {"--uid" => "0", "--gid" => "0", "--uname" => "root", "--gname" => "wheel"}
+        archive = sandbox.root / "named.tar.gz"
+        look = ->(owner : Hash(String, String)) do
+          # Else what macOS records of a file's attributes would be a find too.
+          plain = {"COPYFILE_DISABLE" => "1"} of String => String?
+          options = ["--no-xattrs", "--no-fflags", "-czf", archive.to_s, "VERSION.txt"]
+          sandbox.run("/usr/bin/tar", owner.to_a.flat_map(&.to_a) + options, plain)[:status].should eq(0)
+          sandbox.check(archive)
+        end
+        look.call(root)[:status].should eq(0)
 
-        result = sandbox.check(named)
+        {"--uid" => "64001", "--gid" => "64001", "--uname" => "quokka", "--gname" => "quokka"}.each do |option, value|
+          result = look.call(root.merge({option => value}))
 
-        result[:status].should eq(1)
-        result[:output].should contain("an owner or a group other than root and wheel")
-        result[:output].should_not contain("quokka")
+          result[:status].should eq(1)
+          result[:output].should contain("an owner or a group other than root and wheel")
+          result[:output].should_not contain(value)
+        end
       end
     end
   end

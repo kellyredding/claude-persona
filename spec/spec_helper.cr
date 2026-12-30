@@ -138,6 +138,27 @@ def run_in_read_loop(args : Array(String)) : NamedTuple(output: String, error: S
   {output: output.to_s, error: error.to_s}
 end
 
+# Runs one of the repository's scripts, or a tool a spec needs, in a folder and
+# with changes to the environment, giving both its streams together.
+def run_script(
+  command : String,
+  args : Array(String),
+  chdir : Path,
+  env : Hash(String, String?),
+) : NamedTuple(output: String, status: Int32)
+  output = IO::Memory.new
+  status = Process.run(
+    command,
+    args: args,
+    env: env,
+    chdir: chdir.to_s,
+    input: Process::Redirect::Close,
+    output: output,
+    error: output,
+  )
+  {output: output.to_s, status: ClaudePersona::CLI.exit_code_for(status)}
+end
+
 # Run the binary against a throwaway config directory, for examples that need
 # to observe what a command wrote rather than what the shared fixtures hold.
 def with_temp_config_dir(&)

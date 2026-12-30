@@ -228,6 +228,10 @@ The refused archive is still in `releases/`; nothing was uploaded. The lines
 above give the kind of each find and its place, and for a listed word its line
 in the list.
 
+This Mac's own home folder is taken out, so one that is found came with
+something built elsewhere, most likely a library linked in: build that here
+instead.
+
 ### "Release doesn't exist" (when running release-add)
 
 Run `bin/release` on your primary machine first to create the release.

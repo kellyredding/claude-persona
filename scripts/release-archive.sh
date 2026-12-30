@@ -30,10 +30,15 @@ pack_archive() {
   COPYFILE_DISABLE=1 "$tar" "${options[@]}" -czf "$1" -C "$(dirname "$2")" "$(basename "$2")"
 }
 
+# The core offers a variable too when there's no list, but never heeds one for
+# an archive.
+# shellcheck disable=SC2088 # shown, not opened
+list_is_read="The list is read from ~/.config/claude-persona/denylist.txt alone, whatever a variable names."
+
 # Usage: check_archive ARCHIVE
 check_archive() {
   bin/check-archive "$1" >&2 \
-    || rk_die "the check of the archive for private details didn't pass, so this run published nothing. Put right what it says above, then run it again."
+    || rk_die "the check of the archive for private details didn't pass, so this run published nothing. Put right what it says above, then run it again. $list_is_read"
 }
 
 # The same check on an archive of VERSION.txt alone: a machine it can't run on
@@ -45,7 +50,7 @@ try_archive_check() {
   if ! said="$(bin/check-archive "$trial/trial.tar.gz" 2>&1)"; then
     rm -rf "${trial:?}"
     printf '%s\n' "$said" >&2
-    rk_die "the check for private details can't be made here, so nothing was built. Put right what it says above, then run it again."
+    rk_die "the check for private details can't be made here, so nothing was built. Put right what it says above, then run it again. $list_is_read"
   fi
   rm -rf "${trial:?}"
 }
