@@ -1,6 +1,35 @@
 require "../spec_helper"
 
 describe "show integration" do
+  describe "a persona name stays inside the personas folder" do
+    {"show" => [] of String, "show --json" => ["--json"]}.each do |command, flags|
+      it "#{command} refuses '..'" do
+        with_name_folders do |folders|
+          beside = folders.config / "beside.toml"
+          File.write(beside, old_persona("beside-marker"))
+
+          {"../beside", "team/../../beside", "../missing"}.each do |name|
+            expect_refused(folders.run(["show", name] + flags), "Persona", name)
+          end
+          expect_untouched(beside, old_persona("beside-marker"))
+        end
+      end
+    end
+
+    WORKING_NAMES.each do |label, name|
+      it "shows #{label}" do
+        with_name_folders do |folders|
+          seed_working_persona(folders, name)
+
+          folders.run(["show", name])[:output].should eq(current_persona(name))
+
+          report = JSON.parse(folders.run(["show", name, "--json"])[:output])
+          report["description"].should eq(name)
+        end
+      end
+    end
+  end
+
   describe "--json" do
     it "reports a persona's opening message" do
       result = run_binary(["show", "test-with-initial-message", "--json"])

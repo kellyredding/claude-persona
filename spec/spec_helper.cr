@@ -183,6 +183,106 @@ def run_with_temp_config(
   )
 end
 
+# Made-up folders for the name specs: a config folder, a home, somewhere for
+# links to point, and the two Claude config files.
+record NameFolders, root : Path do
+  def config : Path
+    root / "config"
+  end
+
+  def personas : Path
+    config / "personas"
+  end
+
+  def mcp : Path
+    config / "mcp"
+  end
+
+  def home : Path
+    root / "home"
+  end
+
+  def elsewhere : Path
+    root / "elsewhere"
+  end
+
+  def env : Hash(String, String)
+    {
+      "HOME"                       => home.to_s,
+      "CLAUDE_PERSONA_CONFIG_DIR"  => config.to_s,
+      "CLAUDE_USER_CONFIG_PATH"    => (root / "user-claude.json").to_s,
+      "CLAUDE_PROJECT_CONFIG_PATH" => (root / "project-claude.json").to_s,
+    }
+  end
+
+  def run(args : Array(String))
+    run_binary(args, extra_env: env)
+  end
+end
+
+def with_name_folders(&)
+  folders = NameFolders.new(Path[Dir.tempdir] / "claude-persona-names-#{Random.rand(1_000_000)}")
+  [folders.personas / "team", folders.mcp / "team", folders.home, folders.elsewhere].each do |dir|
+    Dir.mkdir_p(dir)
+  end
+
+  begin
+    yield folders
+  ensure
+    FileUtils.rm_rf(folders.root.to_s)
+  end
+end
+
+# A persona both migrations apply to.
+def old_persona(marker : String) : String
+  %(model = "sonnet"\ndescription = "#{marker}"\nversion = "0.0.1"\n\n[prompt]\nsystem = """\n#{marker}\n"""\n)
+end
+
+def current_persona(marker : String) : String
+  %(model = "sonnet"\ndescription = "#{marker}"\nversion = "#{ClaudePersona::VERSION}"\n\n[prompt]\nsystem = "#{marker}"\n)
+end
+
+# The shapes of name that work, besides a leading slash or ~
+WORKING_NAMES = {
+  "a plain name"                  => "plain",
+  "a name with dots"              => "setup.v2",
+  "a name with two dots together" => "v..2",
+  "a name with a space"           => "my dev",
+  "a persona in a subfolder"      => "team/dev",
+  "a linked persona"              => "linked",
+  "a link with another file name" => "alias",
+  "a persona in a linked folder"  => "shelf/deep",
+}
+
+# Writes the persona a working name stands for, described by that name.
+def seed_working_persona(folders : NameFolders, name : String) : Path
+  path = folders.personas / "#{name}.toml"
+  case name
+  when "linked", "alias"
+    target = folders.elsewhere / (name == "alias" ? "original.toml" : "linked.toml")
+    File.write(target, current_persona(name))
+    File.symlink(target.to_s, path.to_s)
+  when "shelf/deep"
+    Dir.mkdir_p(folders.elsewhere / "shelf")
+    File.symlink((folders.elsewhere / "shelf").to_s, (folders.personas / "shelf").to_s)
+    File.write(path, current_persona(name))
+  else
+    File.write(path, current_persona(name))
+  end
+  path
+end
+
+def expect_refused(result, kind : String, name : String)
+  result[:error].should eq("Error: #{kind} name '#{name}' can't contain '..'\n")
+  result[:output].should eq("")
+  result[:status].should eq(1)
+end
+
+def expect_untouched(path : Path, content : String)
+  File.read(path).should eq(content)
+  File.exists?("#{path}.bak").should be_false
+end
+
 # Restore the copied fixtures between examples. A command that rewrites a
 # persona would otherwise leave it rewritten for every example after it.
 Spec.before_each do

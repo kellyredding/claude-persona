@@ -94,6 +94,8 @@ module ClaudePersona
 
     # Import MCP config from Claude config files
     def self.import(name : String) : Bool
+      ClaudePersona.check_name("MCP config", name)
+
       # Check user scope first, then project scope
       user_mcps = available_user_mcps
       project_mcps = available_project_mcps
@@ -144,6 +146,8 @@ module ClaudePersona
         if import(name)
           imported += 1
         end
+      rescue e : InvalidName
+        STDERR.puts "Error: #{e.message}"
       end
 
       imported

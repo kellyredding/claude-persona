@@ -15,7 +15,11 @@ record FakeClaudeRun,
 # directory and the system ones, so the real claude cannot be reached, and the
 # fake's marker is required before anything else is read: a launch that
 # reached some other claude fails here instead of passing.
-def run_with_fake_claude(args : Array(String), exit_code : Int32 = 0) : FakeClaudeRun
+def run_with_fake_claude(
+  args : Array(String),
+  exit_code : Int32 = 0,
+  extra_env : Hash(String, String) = {} of String => String,
+) : FakeClaudeRun
   File.chmod(FAKE_CLAUDE_DIR / "claude", 0o755)
   record_dir = Path[Dir.tempdir] / "fake-claude-#{Random.rand(1_000_000)}"
   marker = Path[Dir.tempdir] / "fake-claude-#{Random.rand(1_000_000)}.marker"
@@ -28,7 +32,7 @@ def run_with_fake_claude(args : Array(String), exit_code : Int32 = 0) : FakeClau
         "FAKE_CLAUDE_OUT"    => record_dir.to_s,
         "FAKE_CLAUDE_MARKER" => marker.to_s,
         "FAKE_CLAUDE_EXIT"   => exit_code.to_s,
-      },
+      }.merge(extra_env),
     )
 
     File.exists?(marker).should be_true
@@ -48,7 +52,104 @@ def run_with_fake_claude(args : Array(String), exit_code : Int32 = 0) : FakeClau
   end
 end
 
+# Runs with only the fake claude in reach, and requires that it never started.
+def run_without_reaching_claude(folders : NameFolders, args : Array(String))
+  File.chmod(FAKE_CLAUDE_DIR / "claude", 0o755)
+  marker = folders.root / "claude-started"
+  result = run_binary(
+    args,
+    extra_env: folders.env.merge({
+      "PATH"               => "#{FAKE_CLAUDE_DIR}:/usr/bin:/bin",
+      "FAKE_CLAUDE_OUT"    => (folders.root / "claude-record").to_s,
+      "FAKE_CLAUDE_MARKER" => marker.to_s,
+      "FAKE_CLAUDE_EXIT"   => "0",
+    }),
+  )
+  File.exists?(marker).should be_false
+  result
+end
+
 describe "launch" do
+  describe "a persona name stays inside the personas folder" do
+    {
+      "launching"         => [] of String,
+      "with --resume"     => ["--resume", "abc-123"],
+      "with --dry-run"    => ["--dry-run"],
+      "with --session-id" => ["--session-id", "abc-123"],
+      "with -p"           => ["-p", "Hello"],
+    }.each do |label, flags|
+      it "refuses '..' #{label}" do
+        with_name_folders do |folders|
+          beside = folders.config / "beside.toml"
+          File.write(beside, old_persona("beside-marker"))
+
+          {"../beside", "team/../../beside", "../missing"}.each do |name|
+            expect_refused(run_without_reaching_claude(folders, [name] + flags), "Persona", name)
+          end
+          expect_untouched(beside, old_persona("beside-marker"))
+        end
+      end
+    end
+
+    WORKING_NAMES.each do |label, name|
+      it "launches #{label}" do
+        with_name_folders do |folders|
+          seed_working_persona(folders, name)
+
+          run = run_with_fake_claude([name], extra_env: folders.env)
+
+          run.status.should eq(0)
+          run.args.should contain(name)
+        end
+      end
+    end
+
+    it "keeps a name that starts with / inside the folder" do
+      with_name_folders do |folders|
+        outside = folders.elsewhere / "full.toml"
+        File.write(outside, old_persona("outside-marker"))
+        name = (folders.elsewhere / "full").to_s
+        name.should start_with("/")
+
+        result = run_without_reaching_claude(folders, [name])
+
+        result[:status].should eq(1)
+        result[:error].should contain("Unknown persona '#{name}'")
+        (result[:output] + result[:error]).should_not contain("outside-marker")
+
+        inside = folders.personas / "#{name}.toml"
+        Dir.mkdir_p(inside.parent)
+        File.write(inside, current_persona("inside-marker"))
+
+        run = run_with_fake_claude([name], extra_env: folders.env)
+
+        run.args.should contain("inside-marker")
+        expect_untouched(outside, old_persona("outside-marker"))
+      end
+    end
+
+    it "keeps a name that starts with ~ inside the folder" do
+      with_name_folders do |folders|
+        outside = folders.home / "mine.toml"
+        File.write(outside, old_persona("outside-marker"))
+
+        result = run_without_reaching_claude(folders, ["~/mine"])
+
+        result[:status].should eq(1)
+        result[:error].should contain("Unknown persona '~/mine'")
+        (result[:output] + result[:error]).should_not contain("outside-marker")
+
+        Dir.mkdir_p(folders.personas / "~")
+        File.write(folders.personas / "~" / "mine.toml", current_persona("inside-marker"))
+
+        run = run_with_fake_claude(["~/mine"], extra_env: folders.env)
+
+        run.args.should contain("inside-marker")
+        expect_untouched(outside, old_persona("outside-marker"))
+      end
+    end
+  end
+
   describe "interactive persona" do
     it "replaces itself with claude" do
       run = run_with_fake_claude(["test-basic"])

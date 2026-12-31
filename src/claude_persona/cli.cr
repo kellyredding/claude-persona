@@ -166,6 +166,7 @@ module ClaudePersona
       output_format : String?,
       overrides : LaunchOverrides,
     )
+      ClaudePersona.check_name("Persona", name)
       ensure_config_dirs
 
       path = PERSONAS_DIR / "#{name}.toml"
@@ -446,6 +447,8 @@ module ClaudePersona
         exit(1)
       end
 
+      ClaudePersona.check_name("Persona", name)
+
       path = PERSONAS_DIR / "#{name}.toml"
       unless File.exists?(path)
         STDERR.puts "Error: Persona '#{name}' not found"
@@ -468,6 +471,9 @@ module ClaudePersona
         display_available_personas
         exit(1)
       end
+
+      ClaudePersona.check_name("Persona", old_name)
+      ClaudePersona.check_name("Persona", new_name)
 
       # Validate old persona exists
       old_path = PERSONAS_DIR / "#{old_name}.toml"
@@ -511,6 +517,8 @@ module ClaudePersona
         display_available_personas
         exit(1)
       end
+
+      ClaudePersona.check_name("Persona", name)
 
       path = PERSONAS_DIR / "#{name}.toml"
       unless File.exists?(path)
@@ -634,6 +642,8 @@ module ClaudePersona
         exit(1)
       end
 
+      ClaudePersona.check_name("MCP config", name)
+
       path = MCP_DIR / "#{name}.json"
       unless File.exists?(path)
         STDERR.puts "Error: MCP config '#{name}' not found"
@@ -652,6 +662,8 @@ module ClaudePersona
         display_imported_mcps
         exit(1)
       end
+
+      ClaudePersona.check_name("MCP config", name)
 
       path = MCP_DIR / "#{name}.json"
       unless File.exists?(path)

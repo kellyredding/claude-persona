@@ -11,6 +11,12 @@ module ClaudePersona
   class Error < Exception
   end
 
+  class InvalidName < Error
+    def initialize(kind : String, name : String)
+      super("#{kind} name '#{name}' can't contain '..'")
+    end
+  end
+
   class PersonaNotFound < Error
     def initialize(name : String, path : Path)
       super("Persona '#{name}' not found at #{path}")

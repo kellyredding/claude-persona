@@ -11,6 +11,12 @@ module ClaudePersona
   CONFIG_DIR   = Path.new(ENV.fetch("CLAUDE_PERSONA_CONFIG_DIR", (Path.home / ".claude-persona").to_s))
   PERSONAS_DIR = CONFIG_DIR / "personas"
   MCP_DIR      = CONFIG_DIR / "mcp"
+
+  # A name is read as typed, never resolved to a real path: a persona may be a
+  # link to a file kept elsewhere.
+  def self.check_name(kind : String, name : String)
+    raise InvalidName.new(kind, name) if name.split('/').includes?("..")
+  end
 end
 
 # Reach the library without also running the program. Specs require this file

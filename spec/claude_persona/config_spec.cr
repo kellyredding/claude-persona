@@ -1,6 +1,18 @@
 require "../spec_helper"
 
 describe ClaudePersona::PersonaConfig do
+  describe ".load" do
+    it "refuses a name with '..'" do
+      File.write(SPEC_CONFIG_DIR / "beside.toml", current_persona("beside-marker"))
+
+      {"../beside", "../missing"}.each do |name|
+        expect_raises(ClaudePersona::InvalidName, "Persona name '#{name}' can't contain '..'") do
+          ClaudePersona::PersonaConfig.load(name)
+        end
+      end
+    end
+  end
+
   describe ".from_toml" do
     it "parses minimal config with defaults" do
       toml = <<-TOML

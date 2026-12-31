@@ -50,6 +50,7 @@ module ClaudePersona
     end
 
     def self.load(name : String) : PersonaConfig
+      ClaudePersona.check_name("Persona", name)
       path = PERSONAS_DIR / "#{name}.toml"
       unless File.exists?(path)
         raise PersonaNotFound.new(name, path)
