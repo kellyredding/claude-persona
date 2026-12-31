@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # Copied from ReleaseKit (kellyredding/ReleaseKit) at commit
-# 46172d93352e0a00aca18f5e2b0dd1164bfa5cf0: these functions of its
+# 87072b8a4e655f8cd6a71e50890e0424740304c9: these functions of its
 # scripts/artifacts.sh, unchanged. Mend one there, then copy it again.
 
 # Whether FILE is Mach-O, thin or universal, by its first four bytes in the
